@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Altas de ventas</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <div>
+    <h1>Altas de ventas</h1>
+    <p class="sub">Arrastra el reporte (.xls / .xlsx / .csv). Se procesa en tu navegador, no se sube a ningún servidor.</p>
+  </div>
+  <div class="top-actions">
+    <button id="btnAdd" class="btn">Importar archivo</button>
+    <button id="btnClear" class="btn ghost" hidden>Limpiar</button>
+    <input id="file" type="file" accept=".xls,.xlsx,.csv,.html,.htm" multiple hidden>
+  </div>
+</header>
+
+<main>
+  <section id="drop" class="drop">
+    <div class="drop-in">
+      <strong>Suelta aquí el reporte de ventas</strong>
+      <span>o haz clic para elegirlo · puedes soltar varios y se unen sin duplicar por ID pedido</span>
+    </div>
+  </section>
+
+  <div id="files" class="files"></div>
+
+  <div id="msg" class="msg" hidden></div>
+
+  <div id="app" hidden>
+    <section class="card controls">
+      <div class="row">
+        <div class="seg" id="modeSeg">
+          <button data-mode="mes" class="on">Mes</button>
+          <button data-mode="semana">Semana</button>
+          <button data-mode="dia">Día</button>
+          <button data-mode="rango">Rango</button>
+        </div>
+
+        <div class="nav" id="nav">
+          <button id="prev" class="btn sm" title="Anterior">‹</button>
+          <input type="month" id="inMes">
+          <input type="date" id="inDia" hidden>
+          <span id="inRango" hidden>
+            <input type="date" id="rDesde"> <span class="dash">→</span> <input type="date" id="rHasta">
+          </span>
+          <button id="next" class="btn sm" title="Siguiente">›</button>
+          <button id="hoy" class="btn sm">Hoy</button>
+        </div>
+      </div>
+      <div class="periodo" id="periodo"></div>
+
+      <div class="row filters">
+        <div class="seg" id="segVert" data-label="Tipo">
+          <button data-v="" class="on">Todos</button>
+          <button data-v="V">Vertical</button>
+          <button data-v="H">Horizontal</button>
+        </div>
+        <div class="seg" id="segZona" data-label="Zona">
+          <button data-v="" class="on">Todas</button>
+          <button data-v="Lima">Lima</button>
+          <button data-v="Provincia">Provincia</button>
+        </div>
+        <select id="fPlan"><option value="">Todos los planes</option></select>
+        <select id="fDep"><option value="">Departamento</option></select>
+        <select id="fProv"><option value="">Provincia</option></select>
+        <select id="fDist"><option value="">Distrito</option></select>
+        <input id="fQ" type="search" placeholder="Buscar cliente o documento…">
+      </div>
+    </section>
+
+    <div id="notice" class="notice" hidden></div>
+
+    <section class="kpis" id="kpis"></section>
+
+    <section class="card">
+      <div class="card-h">
+        <h2>Detalle de altas <span id="count" class="pill"></span></h2>
+        <div class="actions">
+          <label class="chk"><input type="checkbox" id="chkGeo"> Mostrar departamento / provincia / distrito</label>
+          <button id="btnCopy" class="btn sm">Copiar tabla</button>
+          <button id="btnCsv" class="btn sm">Descargar Excel</button>
+        </div>
+      </div>
+      <div class="twrap">
+        <table id="tbl">
+          <thead></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="grid2">
+      <details class="card"><summary>Por plan</summary>
+        <table class="mini" id="tPlan"></table>
+      </details>
+      <details class="card"><summary>Por distrito</summary>
+        <table class="mini" id="tDist"></table>
+      </details>
+    </section>
+  </div>
+</main>
+
+<div id="toast" class="toast" hidden></div>
+
+<script src="vendor/xlsx.mini.min.js"></script>
+<script src="core.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

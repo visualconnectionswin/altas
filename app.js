@@ -22,7 +22,7 @@
     ref: todayStr(),      // por defecto: mes actual
     custom: { from: todayStr(), to: todayStr() },
     vert: '', zona: '', plan: '', dep: '', prov: '', dist: '', q: '',
-    sorts: [{ key: 'fecha', dir: 1 }],   // orden en cadena: 1.º, 2.º, 3.º…
+    sorts: [],            // orden en cadena (máx. 3 niveles); vacío = por fecha
     colf: {},             // filtros por columna (selección múltiple)
   };
   const FILTERABLE = ['fecha', 'tipoDoc', 'tipo', 'zona', 'plan'];
@@ -367,7 +367,7 @@
   window.addEventListener('scroll', (e) => { if (!pop.contains(e.target)) pop.hidden = true; }, true);
 
   $('btnReset').onclick = () => {
-    S.colf = {}; S.sorts = [{ key: 'fecha', dir: 1 }]; S.vert = S.zona = S.plan = S.dep = S.prov = S.dist = S.q = ''; $('fQ').value = '';
+    S.colf = {}; S.sorts = []; S.vert = S.zona = S.plan = S.dep = S.prov = S.dist = S.q = ''; $('fQ').value = '';
     ['segVert', 'segZona'].forEach((id) => $(id).querySelectorAll('button').forEach((b, i) => b.classList.toggle('on', i === 0)));
     pop.hidden = true; render();
   };
@@ -377,11 +377,12 @@
     if (fb) { e.stopPropagation(); if (!pop.hidden && popKey === fb.dataset.f) pop.hidden = true; else openPop(fb.dataset.f, fb); return; }
     const th = e.target.closest('th[data-k]'); if (!th) return;
     const k = th.dataset.k;
-    // clic: asc → desc → quitar. Las demás columnas ya ordenadas se mantienen.
+    // Hasta 3 niveles (p. ej. fecha → zona → tipo). Mismo encabezado = invierte asc/desc.
+    // Al elegir una 4.ª columna nueva, el orden se reinicia empezando por ella.
     const i = S.sorts.findIndex((x) => x.key === k);
-    if (i < 0) S.sorts.push({ key: k, dir: 1 });
-    else if (S.sorts[i].dir > 0) S.sorts[i].dir = -1;
-    else S.sorts.splice(i, 1);
+    if (i >= 0) S.sorts[i].dir *= -1;
+    else if (S.sorts.length >= 3) S.sorts = [{ key: k, dir: 1 }];
+    else S.sorts.push({ key: k, dir: 1 });
     render();
   };
 

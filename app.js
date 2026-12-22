@@ -22,8 +22,10 @@
     ref: todayStr(),      // por defecto: mes actual
     custom: { from: todayStr(), to: todayStr() },
     vert: '', zona: '', plan: '', dep: '', prov: '', dist: '', q: '',
-    sorts: [{ key: 'fecha', dir: -1 }, { key: 'tipo', dir: 1 }, { key: 'zona', dir: 1 }],   // orden en cadena (máx. 3 niveles). Por defecto: fecha reciente→antigua, Vertical→Horizontal, Lima→Provincia
+    sort: { key: 'fecha', dir: 1 },
+    colf: {},             // filtros por columna (selección múltiple)
   };
+  const FILTERABLE = ['fecha', 'tipoDoc', 'tipo', 'zona', 'plan'];
 
   const ALL_COLUMNS = [
     { key: 'n', label: '#', nosort: true },
@@ -117,20 +119,16 @@
       (!S.dep || a.dep === S.dep) &&
       (!S.prov || a.prov === S.prov) &&
       (!S.dist || a.dist === S.dist) &&
+      Object.entries(S.colf).every(([k, set]) => !set.size || set.has(val(a, k))) &&
       (!q || C.norm(a.cliente).includes(q) || a.doc.includes(q.replace(/\D/g, '') || '\u0000'))
     );
   }
 
-  const sval = (a, k) => (k === 'tipo' ? (a.vertical ? 0 : 1) : val(a, k));
-
   function sorted(rows) {
-    const chain = S.sorts.length ? S.sorts : [{ key: 'fecha', dir: -1 }];
+    const { key, dir } = S.sort;
     return rows.slice().sort((a, b) => {
-      for (const { key, dir } of chain) {
-        const x = sval(a, key), y = sval(b, key);
-        if (x !== y) return (x > y ? 1 : -1) * dir;
-      }
-      return a.cliente.localeCompare(b.cliente);
+      const x = val(a, key), y = val(b, key);
+      return (x > y ? 1 : x < y ? -1 : a.cliente.localeCompare(b.cliente)) * dir;
     });
   }
 
@@ -188,22 +186,11 @@
     $('kpis').innerHTML = k.map(([t, n, c]) => `<div class="kpi ${c || ''}"><span>${t}</span><b>${n}</b></div>`).join('');
   }
 
-  // Título por cada día (solo cuando el orden principal es la fecha)
-  function grpRow(rows, i) {
-    if (!S.sorts.length || S.sorts[0].key !== 'fecha') return '';
-    const f = rows[i].fecha;
-    if (i > 0 && rows[i - 1].fecha === f) return '';
-    const g = rows.filter((a) => a.fecha === f);
-    const n = (fn) => g.filter(fn).length;
-    const parts = [`${n((a) => a.vertical)} vertical`, `${n((a) => !a.vertical)} horizontal`, `${n((a) => a.zona === 'Lima')} Lima`, `${n((a) => a.zona !== 'Lima')} provincia`];
-    return `<tr class="grp"><td colspan="${COLUMNS.length}"><b>${fmtLong(f)}</b> · ${g.length} altas <span>${parts.join(' · ')}</span></td></tr>`;
-  }
-
   function renderTable(rows) {
-    const si = (k) => S.sorts.findIndex((x) => x.key === k);
+    const { key, dir } = S.sort;
     $('tbl').querySelector('thead').innerHTML = '<tr>' + COLUMNS.map((c) =>
-      `<th ${c.nosort ? '' : `data-k="${c.key}" class="sortable${si(c.key) >= 0 ? ' s' + (S.sorts[si(c.key)].dir > 0 ? 'a' : 'd') : ''}"`}>${c.label}</th>`).join('') + '</tr>';
-    $('tbl').querySelector('tbody').innerHTML = rows.length ? rows.map((a, i) => grpRow(rows, i) + `<tr>
+      `<th ${c.nosort ? '' : `data-k="${c.key}" class="sortable${c.key === key ? ' s' + (dir > 0 ? 'a' : 'd') : ''}"`}>${c.label}${FILTERABLE.includes(c.key) ? `<button class="fbtn${S.colf[c.key] && S.colf[c.key].size ? ' fon' : ''}" data-f="${c.key}" title="Filtrar">▾</button>` : ''}</th>`).join('') + '</tr>';
+    $('tbl').querySelector('tbody').innerHTML = rows.length ? rows.map((a, i) => `<tr>
       <td class="num">${i + 1}</td>
       <td>${fmt(a.fecha)}</td>
       <td>${esc(a.cliente)}</td>
@@ -232,6 +219,11 @@
     S.prov = fillSelect('fProv', 'Provincia', base.filter((a) => !S.dep || a.dep === S.dep).map((a) => a.prov), S.prov);
     S.dist = fillSelect('fDist', 'Distrito', base.filter((a) => (!S.dep || a.dep === S.dep) && (!S.prov || a.prov === S.prov)).map((a) => a.dist), S.dist);
 
+    Object.keys(S.colf).forEach((k) => {
+      const ok = new Set(base.map((a) => val(a, k)));
+      S.colf[k] = new Set([...S.colf[k]].filter((v) => ok.has(v)));
+      if (!S.colf[k].size) delete S.colf[k];
+    });
     const rows = sorted(filtered());
     renderNotice(base);
     renderKpis(rows);
@@ -337,21 +329,52 @@
   });
   $('chkGeo').onchange = (e) => { S.showGeo = e.target.checked; setCols(); render(); };
   $('fQ').oninput = (e) => { S.q = e.target.value; render(); };
-  $('btnReset').onclick = () => {
-    S.sorts = [{ key: 'fecha', dir: -1 }, { key: 'tipo', dir: 1 }, { key: 'zona', dir: 1 }]; S.vert = S.zona = S.plan = S.dep = S.prov = S.dist = S.q = ''; $('fQ').value = '';
-    ['segVert', 'segZona'].forEach((id) => $(id).querySelectorAll('button').forEach((b, i) => b.classList.toggle('on', i === 0)));
+  /* ---------- filtro por columna (selección múltiple) ---------- */
+  const pop = document.createElement('div');
+  pop.className = 'pop'; pop.hidden = true; document.body.appendChild(pop);
+  let popKey = null;
+  const labelOf = (k, v) => (k === 'fecha' ? fmtLong(v) : v);
+
+  function openPop(k, btn) {
+    popKey = k;
+    const vals = [...new Set(periodRows().map((a) => val(a, k)))].sort();
+    const cnt = {}; periodRows().forEach((a) => { cnt[val(a, k)] = (cnt[val(a, k)] || 0) + 1; });
+    const sel = S.colf[k] || new Set();
+    pop.innerHTML = `<div class="pop-h"><button data-a="all">Todos</button><button data-a="none">Ninguno</button></div><div class="pop-l">` +
+      vals.map((v) => `<label><input type="checkbox" value="${esc(v)}"${sel.has(v) ? ' checked' : ''}> ${esc(labelOf(k, v))} <small>${cnt[v]}</small></label>`).join('') + '</div>';
+    const r = btn.getBoundingClientRect();
+    pop.hidden = false;
+    pop.style.top = r.bottom + 4 + 'px';
+    pop.style.left = Math.max(8, Math.min(r.left, window.innerWidth - pop.offsetWidth - 8)) + 'px';
+  }
+  pop.onchange = (e) => {
+    const set = new Set([...pop.querySelectorAll('input:checked')].map((i) => i.value));
+    if (set.size) S.colf[popKey] = set; else delete S.colf[popKey];
     render();
+  };
+  pop.onclick = (e) => {
+    const a = e.target.closest('button[data-a]'); if (!a) return;
+    pop.querySelectorAll('input').forEach((i) => (i.checked = false));
+    if (a.dataset.a === 'all') delete S.colf[popKey]; else { /* ninguno = sin selección = muestra todo */ delete S.colf[popKey]; }
+    render();
+  };
+  document.addEventListener('click', (e) => {
+    if (!pop.hidden && !pop.contains(e.target) && !e.target.closest('.fbtn')) pop.hidden = true;
+  });
+  window.addEventListener('scroll', (e) => { if (!pop.contains(e.target)) pop.hidden = true; }, true);
+
+  $('btnReset').onclick = () => {
+    S.colf = {}; S.vert = S.zona = S.plan = S.dep = S.prov = S.dist = S.q = ''; $('fQ').value = '';
+    ['segVert', 'segZona'].forEach((id) => $(id).querySelectorAll('button').forEach((b, i) => b.classList.toggle('on', i === 0)));
+    pop.hidden = true; render();
   };
 
   $('tbl').onclick = (e) => {
+    const fb = e.target.closest('.fbtn');
+    if (fb) { e.stopPropagation(); if (!pop.hidden && popKey === fb.dataset.f) pop.hidden = true; else openPop(fb.dataset.f, fb); return; }
     const th = e.target.closest('th[data-k]'); if (!th) return;
     const k = th.dataset.k;
-    // Hasta 3 niveles (p. ej. fecha → zona → tipo). Mismo encabezado = invierte asc/desc.
-    // Al elegir una 4.ª columna nueva, el orden se reinicia empezando por ella.
-    const i = S.sorts.findIndex((x) => x.key === k);
-    if (i >= 0) S.sorts[i].dir *= -1;
-    else if (S.sorts.length >= 3) S.sorts = [{ key: k, dir: 1 }];
-    else S.sorts.push({ key: k, dir: 1 });
+    S.sort = { key: k, dir: S.sort.key === k ? -S.sort.dir : 1 };
     render();
   };
 

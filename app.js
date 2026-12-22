@@ -189,7 +189,7 @@
   function renderTable(rows) {
     const { key, dir } = S.sort;
     $('tbl').querySelector('thead').innerHTML = '<tr>' + COLUMNS.map((c) =>
-      `<th ${c.nosort ? '' : `data-k="${c.key}" class="sortable${c.key === key ? ' s' + (dir > 0 ? 'a' : 'd') : ''}${FILTERABLE.includes(c.key) ? ' filt' : ''}${S.colf[c.key] && S.colf[c.key].size ? ' fon' : ''}"`}>${c.label}</th>`).join('') + '</tr>';
+      `<th ${c.nosort ? '' : `data-k="${c.key}" class="sortable${c.key === key ? ' s' + (dir > 0 ? 'a' : 'd') : ''}"`}>${c.label}${FILTERABLE.includes(c.key) ? `<button class="fbtn${S.colf[c.key] && S.colf[c.key].size ? ' fon' : ''}" data-f="${c.key}" title="Filtrar">▾</button>` : ''}</th>`).join('') + '</tr>';
     $('tbl').querySelector('tbody').innerHTML = rows.length ? rows.map((a, i) => `<tr>
       <td class="num">${i + 1}</td>
       <td>${fmt(a.fecha)}</td>
@@ -359,7 +359,7 @@
     render();
   };
   document.addEventListener('click', (e) => {
-    if (!pop.hidden && !pop.contains(e.target) && !e.target.closest('th.filt')) pop.hidden = true;
+    if (!pop.hidden && !pop.contains(e.target) && !e.target.closest('.fbtn')) pop.hidden = true;
   });
   window.addEventListener('scroll', (e) => { if (!pop.contains(e.target)) pop.hidden = true; }, true);
 
@@ -370,9 +370,10 @@
   };
 
   $('tbl').onclick = (e) => {
+    const fb = e.target.closest('.fbtn');
+    if (fb) { e.stopPropagation(); if (!pop.hidden && popKey === fb.dataset.f) pop.hidden = true; else openPop(fb.dataset.f, fb); return; }
     const th = e.target.closest('th[data-k]'); if (!th) return;
     const k = th.dataset.k;
-    if (FILTERABLE.includes(k)) { e.stopPropagation(); if (!pop.hidden && popKey === k) pop.hidden = true; else openPop(k, th); return; }
     S.sort = { key: k, dir: S.sort.key === k ? -S.sort.dir : 1 };
     render();
   };

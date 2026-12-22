@@ -110,3 +110,4 @@ details.card[open] > summary { margin-bottom: 10px; }
 .pop-l { max-height: 280px; overflow: auto; padding: 6px 8px; display: flex; flex-direction: column; }
 .pop-l label { display: flex; align-items: center; gap: 7px; padding: 4px 2px; cursor: pointer; font-size: 13px; text-transform: none; letter-spacing: 0; color: var(--ink); font-weight: 400; }
 .pop-l small { margin-left: auto; color: var(--muted); }
+#tbl th .lv { color: var(--brand); font-weight: 700; margin-left: 2px; }

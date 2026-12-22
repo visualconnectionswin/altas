@@ -22,7 +22,7 @@
     ref: todayStr(),      // por defecto: mes actual
     custom: { from: todayStr(), to: todayStr() },
     vert: '', zona: '', plan: '', dep: '', prov: '', dist: '', q: '',
-    sort: { key: 'fecha', dir: 1 },
+    sorts: [{ key: 'fecha', dir: 1 }],   // orden en cadena: 1.º, 2.º, 3.º…
     colf: {},             // filtros por columna (selección múltiple)
   };
   const FILTERABLE = ['fecha', 'tipoDoc', 'tipo', 'zona', 'plan'];
@@ -125,10 +125,13 @@
   }
 
   function sorted(rows) {
-    const { key, dir } = S.sort;
+    const chain = S.sorts.length ? S.sorts : [{ key: 'fecha', dir: 1 }];
     return rows.slice().sort((a, b) => {
-      const x = val(a, key), y = val(b, key);
-      return (x > y ? 1 : x < y ? -1 : a.cliente.localeCompare(b.cliente)) * dir;
+      for (const { key, dir } of chain) {
+        const x = val(a, key), y = val(b, key);
+        if (x !== y) return (x > y ? 1 : -1) * dir;
+      }
+      return a.cliente.localeCompare(b.cliente);
     });
   }
 
@@ -187,9 +190,9 @@
   }
 
   function renderTable(rows) {
-    const { key, dir } = S.sort;
+    const si = (k) => S.sorts.findIndex((x) => x.key === k);
     $('tbl').querySelector('thead').innerHTML = '<tr>' + COLUMNS.map((c) =>
-      `<th ${c.nosort ? '' : `data-k="${c.key}" class="sortable${c.key === key ? ' s' + (dir > 0 ? 'a' : 'd') : ''}"`}>${c.label}${FILTERABLE.includes(c.key) ? `<button class="fbtn${S.colf[c.key] && S.colf[c.key].size ? ' fon' : ''}" data-f="${c.key}" title="Filtrar">▾</button>` : ''}</th>`).join('') + '</tr>';
+      `<th ${c.nosort ? '' : `data-k="${c.key}" class="sortable${si(c.key) >= 0 ? ' s' + (S.sorts[si(c.key)].dir > 0 ? 'a' : 'd') : ''}"`}>${c.label}${S.sorts.length > 1 && si(c.key) >= 0 ? `<sup class="lv">${si(c.key) + 1}</sup>` : ''}${FILTERABLE.includes(c.key) ? `<button class="fbtn${S.colf[c.key] && S.colf[c.key].size ? ' fon' : ''}" data-f="${c.key}" title="Filtrar">▾</button>` : ''}</th>`).join('') + '</tr>';
     $('tbl').querySelector('tbody').innerHTML = rows.length ? rows.map((a, i) => `<tr>
       <td class="num">${i + 1}</td>
       <td>${fmt(a.fecha)}</td>
@@ -364,7 +367,7 @@
   window.addEventListener('scroll', (e) => { if (!pop.contains(e.target)) pop.hidden = true; }, true);
 
   $('btnReset').onclick = () => {
-    S.colf = {}; S.vert = S.zona = S.plan = S.dep = S.prov = S.dist = S.q = ''; $('fQ').value = '';
+    S.colf = {}; S.sorts = [{ key: 'fecha', dir: 1 }]; S.vert = S.zona = S.plan = S.dep = S.prov = S.dist = S.q = ''; $('fQ').value = '';
     ['segVert', 'segZona'].forEach((id) => $(id).querySelectorAll('button').forEach((b, i) => b.classList.toggle('on', i === 0)));
     pop.hidden = true; render();
   };
@@ -374,7 +377,11 @@
     if (fb) { e.stopPropagation(); if (!pop.hidden && popKey === fb.dataset.f) pop.hidden = true; else openPop(fb.dataset.f, fb); return; }
     const th = e.target.closest('th[data-k]'); if (!th) return;
     const k = th.dataset.k;
-    S.sort = { key: k, dir: S.sort.key === k ? -S.sort.dir : 1 };
+    // clic: asc → desc → quitar. Las demás columnas ya ordenadas se mantienen.
+    const i = S.sorts.findIndex((x) => x.key === k);
+    if (i < 0) S.sorts.push({ key: k, dir: 1 });
+    else if (S.sorts[i].dir > 0) S.sorts[i].dir = -1;
+    else S.sorts.splice(i, 1);
     render();
   };
 

@@ -101,3 +101,6 @@ details.card[open] > summary { margin-bottom: 10px; }
 .fchip button { border: 0; background: transparent; cursor: pointer; color: var(--muted); padding: 2px 6px; }
 .fchip button:hover { color: var(--bad); }
 
+#tbl tr.grp td { background: #eef2fb; color: var(--ink); padding: 7px 10px; border-bottom: 1px solid var(--line); }
+#tbl tr.grp td b { text-transform: capitalize; }
+#tbl tr.grp td span { color: var(--muted); margin-left: 8px; text-transform: none; font-size: 12px; }

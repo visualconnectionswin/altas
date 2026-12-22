@@ -22,7 +22,7 @@
     ref: todayStr(),      // por defecto: mes actual
     custom: { from: todayStr(), to: todayStr() },
     vert: '', zona: '', plan: '', dep: '', prov: '', dist: '', q: '',
-    sorts: [],            // orden en cadena (máx. 3 niveles); vacío = por fecha
+    sorts: [{ key: 'fecha', dir: -1 }, { key: 'tipo', dir: 1 }, { key: 'zona', dir: 1 }],   // orden en cadena (máx. 3 niveles). Por defecto: fecha reciente→antigua, Vertical→Horizontal, Lima→Provincia
   };
 
   const ALL_COLUMNS = [
@@ -121,11 +121,13 @@
     );
   }
 
+  const sval = (a, k) => (k === 'tipo' ? (a.vertical ? 0 : 1) : val(a, k));
+
   function sorted(rows) {
-    const chain = S.sorts.length ? S.sorts : [{ key: 'fecha', dir: 1 }];
+    const chain = S.sorts.length ? S.sorts : [{ key: 'fecha', dir: -1 }];
     return rows.slice().sort((a, b) => {
       for (const { key, dir } of chain) {
-        const x = val(a, key), y = val(b, key);
+        const x = sval(a, key), y = sval(b, key);
         if (x !== y) return (x > y ? 1 : -1) * dir;
       }
       return a.cliente.localeCompare(b.cliente);
@@ -186,11 +188,22 @@
     $('kpis').innerHTML = k.map(([t, n, c]) => `<div class="kpi ${c || ''}"><span>${t}</span><b>${n}</b></div>`).join('');
   }
 
+  // Título por cada día (solo cuando el orden principal es la fecha)
+  function grpRow(rows, i) {
+    if (!S.sorts.length || S.sorts[0].key !== 'fecha') return '';
+    const f = rows[i].fecha;
+    if (i > 0 && rows[i - 1].fecha === f) return '';
+    const g = rows.filter((a) => a.fecha === f);
+    const n = (fn) => g.filter(fn).length;
+    const parts = [`${n((a) => a.vertical)} vertical`, `${n((a) => !a.vertical)} horizontal`, `${n((a) => a.zona === 'Lima')} Lima`, `${n((a) => a.zona !== 'Lima')} provincia`];
+    return `<tr class="grp"><td colspan="${COLUMNS.length}"><b>${fmtLong(f)}</b> · ${g.length} altas <span>${parts.join(' · ')}</span></td></tr>`;
+  }
+
   function renderTable(rows) {
     const si = (k) => S.sorts.findIndex((x) => x.key === k);
     $('tbl').querySelector('thead').innerHTML = '<tr>' + COLUMNS.map((c) =>
       `<th ${c.nosort ? '' : `data-k="${c.key}" class="sortable${si(c.key) >= 0 ? ' s' + (S.sorts[si(c.key)].dir > 0 ? 'a' : 'd') : ''}"`}>${c.label}</th>`).join('') + '</tr>';
-    $('tbl').querySelector('tbody').innerHTML = rows.length ? rows.map((a, i) => `<tr>
+    $('tbl').querySelector('tbody').innerHTML = rows.length ? rows.map((a, i) => grpRow(rows, i) + `<tr>
       <td class="num">${i + 1}</td>
       <td>${fmt(a.fecha)}</td>
       <td>${esc(a.cliente)}</td>
@@ -325,7 +338,7 @@
   $('chkGeo').onchange = (e) => { S.showGeo = e.target.checked; setCols(); render(); };
   $('fQ').oninput = (e) => { S.q = e.target.value; render(); };
   $('btnReset').onclick = () => {
-    S.sorts = []; S.vert = S.zona = S.plan = S.dep = S.prov = S.dist = S.q = ''; $('fQ').value = '';
+    S.sorts = [{ key: 'fecha', dir: -1 }, { key: 'tipo', dir: 1 }, { key: 'zona', dir: 1 }]; S.vert = S.zona = S.plan = S.dep = S.prov = S.dist = S.q = ''; $('fQ').value = '';
     ['segVert', 'segZona'].forEach((id) => $(id).querySelectorAll('button').forEach((b, i) => b.classList.toggle('on', i === 0)));
     render();
   };
